@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>漢字練習學習單生成器</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts & Traditional Chinese Kai Webfont Fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/earlyaccess/cwtexkai.css" />
+
+  <!-- html2canvas & jsPDF for high-res A4 PDF download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- pinyin-pro for accurate primary CJK character reading & tone disambiguation -->
+  <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
+
+  <style>
+    @font-face {
+      font-family: 'TW-MOE-Std-Kai-Web';
+      src:
+        local('TW-MOE-Std-Kai'),
+        local('教育部標準楷書'),
+        local('edukai-4.0'),
+        local('edukai'),
+        url('./edukai-4.0.ttf') format('truetype'),
+        url('./edukai.ttf') format('truetype'),
+        url('./TW-Kai.woff2') format('woff2'),
+        url('./TW-Kai.ttf') format('truetype'),
+        url('https://cdn.jsdelivr.net/npm/@fontpkg/tw-moe-std-kai@4.0.0/edukai-4.0.ttf') format('truetype'),
+        url('https://cdn.jsdelivr.net/gh/XiaoPanPanKevinPan/fontCollection@main/edukai-4.0.ttf') format('truetype'),
+        url('https://cdn.jsdelivr.net/gh/max32002/Taiwan-Fonts@master/TW-Kai-98_1.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+
+    :root {
+      --hanzi-font: 'TW-MOE-Std-Kai-Web', 'TW-MOE-Std-Kai', '教育部標準楷書', 'edukai-4.0', 'edukai', 'cwTeXKai', 'BiauKai', 'DFKai-SB', '標楷體', 'KaiTi', serif;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .hanzi-glyph {
+      font-family: 'TW-MOE-Std-Kai-Web', 'TW-MOE-Std-Kai', '教育部標準楷書', 'edukai-4.0', 'edukai', 'cwTeXKai', 'BiauKai', 'DFKai-SB', '標楷體', 'KaiTi', serif;
+      font-weight: 400;
+      user-select: none;
+    }
+
+    .hanzi-main-bold {
+      font-family: 'TW-MOE-Std-Kai-Web', 'TW-MOE-Std-Kai', '教育部標準楷書', 'edukai-4.0', 'edukai', 'cwTeXKai', 'BiauKai', 'DFKai-SB', '標楷體', 'KaiTi', serif;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    .hanzi-main-bold {
+      font-family: 'TW-MOE-Std-Kai-Web', 'TW-MOE-Std-Kai', '教育部標準楷書', 'edukai-4.0', 'edukai', 'cwTeXKai', 'BiauKai', 'DFKai-SB', '標楷體', 'KaiTi', serif;
+      font-weight: 700;
+      text-shadow: 0.35px 0 0 currentColor, -0.35px 0 0 currentColor;
+      user-select: none;
+    }
+
+    /* Bold & crisp Vertical Zhuyin styling */
+    .zhuyin-vertical-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      vertical-align: middle;
+    }
+
+    .zhuyin-syllable {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.04;
+      color: #0f172a;
+      padding-right: 9px;
+      min-height: 30px;
+    }
+
+    .zhuyin-syllable.has-neutral-tone {
+      padding-top: 7px;
+    }
+
+    .zhuyin-neutral-dot {
+      position: absolute;
+      top: 0px;
+      left: 50%;
+      transform: translateX(-65%);
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .zhuyin-char-row {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 14px;
+    }
+
+    .zhuyin-side-tone {
+      position: absolute;
+      left: 100%;
+      top: -1px;
+      margin-left: 1px;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* A4 Page Styling */
+    .a4-sheet {
+      width: 794px;
+      height: 1123px;
+      background: #ffffff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      position: relative;
+      box-sizing: border-box;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 shadow-xs">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-xs hanzi-glyph">
+        字
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">漢字練習學習單生成器</h1>
+        <p class="text-xs text-slate-500">自動抓取詞典英文釋義・教育部標準楷書・漸進式全筆順</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <button
+        id="downloadPdfBtn"
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition-all cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16" />
+        </svg>
+        <span>下載 PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Left Control Panel -->
+    <aside class="w-full lg:w-[440px] xl:w-[470px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 sm:p-5 overflow-y-auto lg:h-[calc(100vh-61px)] space-y-5 shrink-0">
+
+      <!-- 1. Character & Word Input -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label for="charInput" class="text-sm font-bold text-slate-800">1. 輸入要產生的漢字（Characters）</label>
+        </div>
+
+        <input
+          id="charInput"
+          type="text"
+          value="馬(不錯)我 (你好) 阿了子 (打算)"
+          placeholder="例如：馬(不錯)我 (你好) 阿了子 (打算)"
+          class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-2xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+        />
+
+        <div class="rounded-xl bg-sky-50 border border-sky-200/80 px-3.5 py-2.5 text-xs text-sky-900 leading-relaxed">
+          <span class="font-bold">Tip:</span> Group characters into words using parentheses <code class="bg-sky-100 px-1 rounded">()</code> or <code class="bg-sky-100 px-1 rounded">（）</code>. This will automatically fetch word definitions and group them on the left!
+        </div>
+      </section>
+
+      <!-- 2. Character Pinyin & Definitions Table -->
+      <section class="pt-3 border-t border-slate-100 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">2. 單字讀音與英文釋義</h2>
+        </div>
+
+        <div class="grid grid-cols-[44px_82px_1fr] gap-2 text-xs font-bold text-slate-600 px-1">
+          <div>漢字</div>
+          <div>拼音</div>
+          <div>英文釋義（Definition）</div>
+        </div>
+
+        <div id="charEditorList" class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- 3. Word Group Definitions (Tag Chips) -->
+      <section id="wordEditorSection" class="pt-3 border-t border-slate-100 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">3. 詞彙英文釋義（括號詞組）</h2>
+          <span class="text-[11px] text-slate-400">按 Enter 新增標籤</span>
+        </div>
+
+        <div id="wordEditorList" class="space-y-2.5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- 4. Header Titles & Display Settings -->
+      <section class="pt-3 border-t border-slate-100 space-y-3">
+        <h2 class="text-sm font-bold text-slate-800">4. 版面標題與顯示設定</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="sheetTitle" class="block text-xs font-medium text-slate-600 mb-1">學習單主標題（左側）</label>
+            <input
+              id="sheetTitle"
+              type="text"
+              value="Vocabulary"
+              placeholder="例如：Vocabulary 或 第一課生字"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="sheetSubtitle" class="block text-xs font-medium text-slate-600 mb-1">學習單副標題（右側）</label>
+            <input
+              id="sheetSubtitle"
+              type="text"
+              value="Name:                Score:"
+              placeholder="例如：Name:        Score:"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="pronunciationMode" class="block text-xs font-medium text-slate-600 mb-1">讀音標注格式</label>
+            <select
+              id="pronunciationMode"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            >
+              <option value="pinyin" selected>拼音（Pinyin）</option>
+              <option value="zhuyin">注音（直式注音）</option>
+              <option value="both">拼音 + 直式注音</option>
+              <option value="none">不顯示讀音</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="showPageNumbers" class="block text-xs font-medium text-slate-600 mb-1">頁碼顯示</label>
+            <select
+              id="showPageNumbers"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            >
+              <option value="true" selected>顯示頁碼（每頁下方中間）</option>
+              <option value="false">不顯示頁碼</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Grid & Stroke Style Settings -->
+      <section class="pt-3 border-t border-slate-100 space-y-3">
+        <h2 class="text-sm font-bold text-slate-800">5. 方格與筆順樣式設定</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="gridStyle" class="block text-xs font-medium text-slate-600 mb-1">練習格線樣式</label>
+            <select
+              id="gridStyle"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            >
+              <option value="mizige" selected>米字格（預設）</option>
+              <option value="tianzige">田字格</option>
+              <option value="jiugongge">九宮格</option>
+              <option value="blank">空白方格</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="boxesPerRow" class="block text-xs font-medium text-slate-600 mb-1">每列方格總數</label>
+            <select
+              id="boxesPerRow"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            >
+              <option value="8">8 格</option>
+              <option value="9">9 格</option>
+              <option value="10" selected>10 格（含首格描紅）</option>
+              <option value="12">12 格</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="charsPerPage" class="block text-xs font-medium text-slate-600 mb-1">每頁最多字數</label>
+            <select
+              id="charsPerPage"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            >
+              <option value="4">每頁 4 字</option>
+              <option value="5" selected>每頁 5 字</option>
+              <option value="6">每頁 6 字</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="innerTracingCount" class="block text-xs font-medium text-slate-600 mb-1">右側額外描紅格數</label>
+            <select
+              id="innerTracingCount"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-500"
+            >
+              <option value="0" selected>僅首格描紅（預設）</option>
+              <option value="1">額外 1 格淺色描紅</option>
+              <option value="2">額外 2 格淺色描紅</option>
+              <option value="3">額外 3 格淺色描紅</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Stroke Highlight Color (Red & Blue only, closely spaced) -->
+        <div class="flex items-center gap-3 pt-1">
+          <span class="text-xs font-medium text-slate-600">筆順當前筆畫強調色：</span>
+          <div id="strokeColorGroup" class="flex items-center gap-2.5">
+            <button
+              type="button"
+              data-color="#ef4444"
+              class="w-6 h-6 rounded-full bg-red-500 ring-2 ring-offset-2 ring-slate-800 transition-all cursor-pointer"
+              title="紅色強調"
+              aria-label="紅色強調"
+            ></button>
+            <button
+              type="button"
+              data-color="#2563eb"
+              class="w-6 h-6 rounded-full bg-blue-600 opacity-75 hover:opacity-100 transition-all cursor-pointer"
+              title="藍色強調"
+              aria-label="藍色強調"
+            ></button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Live A4 Preview Area -->
+    <section class="flex-1 bg-slate-200/80 overflow-auto lg:h-[calc(100vh-61px)] p-4 sm:p-8">
+      <div id="previewContainer" class="w-fit mx-auto flex flex-col items-center gap-7 pb-10">
+        <!-- A4 Pages rendered here -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div
+    id="toastMessage"
+    class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 rounded-xl bg-slate-900 text-white text-xs font-medium px-4 py-2.5 shadow-lg"
+  ></div>
+
+  <script>
+    // =========================================================================
+    // 1. BUILT-IN DICTIONARY, TRADITIONAL->SIMPLIFIED & POLYPHONE DATABASE
+    // =========================================================================
+
+    const TRAD_TO_SIMP = {
+      '馬': '马', '錯': '错', '學': '学', '習': '习', '漢': '汉', '語': '语',
+      '國': '国', '華': '华', '臺': '台', '灣': '湾', '謝': '谢',
+      '請': '请', '問': '问', '對': '对', '起': '起', '沒': '没', '關': '关',
+      '係': '系', '再': '再', '見': '见', '歡': '欢', '迎': '迎', '愛': '爱',
+      '喜': '喜', '吃': '吃', '飯': '饭', '喝': '喝',
+      '茶': '茶', '水': '水', '書': '书', '寫': '写', '讀': '读', '聽': '听',
+      '說': '说', '話': '话', '看': '看', '電': '电', '腦': '脑', '視': '视',
+      '機': '机', '車': '车', '開': '开', '門': '门', '東': '东',
+      '西': '西', '南': '南', '北': '北', '時': '时', '間': '间', '點': '点',
+      '分': '分', '鐘': '钟', '現': '现', '在': '在', '今': '今', '天': '天',
+      '明': '明', '昨': '昨', '年': '年', '月': '月', '日': '日', '星': '星',
+      '期': '期', '幾': '几', '號': '号', '歲': '岁', '錢': '钱', '塊': '块',
+      '買': '买', '賣': '卖', '貴': '贵', '便': '便', '宜': '宜', '多': '多',
+      '少': '少', '大': '大', '小': '小', '長': '长', '短': '短', '高': '高',
+      '矮': '矮', '新': '新', '舊': '旧', '熱': '热', '冷': '冷', '快': '快',
+      '慢': '慢', '遠': '远', '近': '近', '難': '难', '容': '容', '易': '易',
+      '幫': '帮', '助': '助', '給': '给', '送': '送', '找': '找', '到': '到',
+      '來': '来', '去': '去', '進': '进', '出': '出', '回': '回', '過': '过',
+      '走': '走', '跑': '跑', '飛': '飞', '坐': '坐', '站': '站', '住': '住',
+      '工': '工', '作': '作', '老': '老', '師': '师', '生': '生', '同': '同',
+      '朋': '朋', '友': '友', '家': '家', '爸': '爸', '媽': '妈', '哥': '哥',
+      '姐': '姐', '弟': '弟', '妹': '妹', '兒': '儿', '女': '女', '男': '男',
+      '人': '人', '們': '们', '這': '这', '那': '那', '哪': '哪', '誰': '谁',
+      '什': '什', '麼': '么', '為': '为', '因': '因', '所': '所', '以': '以',
+      '但': '但', '是': '是', '還': '还', '就': '就', '都': '都', '也': '也',
+      '很': '很', '太': '太', '真': '真', '最': '最', '更': '更', '比': '比',
+      '較': '较', '非': '非', '常': '常', '一': '一', '二': '二', '三': '三',
+      '四': '四', '五': '五', '六': '六', '七': '七', '八': '八', '九': '九',
+      '十': '十', '百': '百', '千': '千', '萬': '万', '兩': '两', '個': '个',
+      '張': '张', '本': '本', '支': '支', '條': '条', '件': '件', '雙': '双',
+      '隻': '只', '頭': '头', '匹': '匹', '輛': '辆', '架': '架', '座': '座',
+      '層': '层', '店': '店', '館': '馆', '院': '院',
+      '校': '校', '園': '园', '場': '场', '站': '站', '路': '路', '街': '街',
+      '道': '道', '橋': '桥', '河': '河', '海': '海', '山': '山', '林': '林',
+      '樹': '树', '花': '花', '草': '草', '鳥': '鸟', '魚': '鱼', '貓': '猫',
+      '狗': '狗', '牛': '牛', '羊': '羊', '豬': '猪', '雞': '鸡', '鴨': '鸭',
+      '蛋': '蛋', '肉': '肉', '菜': '菜', '果': '果', '蘋': '苹', '蕉': '蕉',
+      '葡': '葡', '萄': '萄', '瓜': '瓜', '麵': '面', '包': '包',
+      '餃': '饺', '湯': '汤', '酒': '酒', '奶': '奶', '咖': '咖', '啡': '啡',
+      '糖': '糖', '鹽': '盐', '油': '油', '醬': '酱', '醋': '醋', '辣': '辣',
+      '甜': '甜', '酸': '酸', '苦': '苦', '鹹': '咸', '香': '香', '臭': '臭',
+      '紅': '红', '黃': '黄', '藍': '蓝', '綠': '绿', '黑': '黑', '白': '白',
+      '灰': '灰', '紫': '紫', '粉': '粉', '色': '色', '衣': '衣', '服': '服',
+      '褲': '裤', '裙': '裙', '鞋': '鞋', '襪': '袜', '帽': '帽', '戴': '戴',
+      '穿': '穿', '脫': '脱', '洗': '洗', '乾': '干', '淨': '净', '髒': '脏',
+      '整': '整', '齊': '齐', '亂': '乱', '安': '安', '靜': '静', '吵': '吵',
+      '鬧': '闹', '忙': '忙', '累': '累', '餓': '饿', '渴': '渴', '飽': '饱',
+      '睏': '困', '睡': '睡', '覺': '觉', '醒': '醒', '夢': '梦', '病': '病',
+      '痛': '痛', '藥': '药', '醫': '医', '護': '护', '士': '士', '身': '身',
+      '體': '体', '臉': '脸', '眼': '眼', '睛': '睛', '耳': '耳',
+      '朵': '朵', '鼻': '鼻', '嘴': '嘴', '巴': '巴', '牙': '牙', '齒': '齿',
+      '舌': '舌', '手': '手', '腳': '脚', '腿': '腿', '心': '心', '肝': '肝',
+      '肺': '肺', '胃': '胃', '腸': '肠', '血': '血', '骨': '骨', '皮': '皮',
+      '膚': '肤', '毛': '毛', '髮': '发', '胡': '胡', '鬚': '须', '聲': '声',
+      '音': '音', '歌': '歌', '唱': '唱', '跳': '跳', '舞': '舞', '畫': '画',
+      '圖': '图', '照': '照', '片': '片', '影': '影', '戲': '戏', '劇': '剧',
+      '球': '球', '賽': '赛', '贏': '赢', '輸': '输', '運': '运', '動': '动',
+      '游': '游', '泳': '泳', '爬': '爬', '騎': '骑', '駕': '驾', '駛': '驶',
+      '旅': '旅', '行': '行', '遊': '游', '玩': '玩', '樂': '乐', '興': '兴',
+      '趣': '趣', '願': '愿', '意': '意', '希': '希', '望': '望', '想': '想',
+      '思': '思', '念': '念', '記': '记', '得': '得', '忘': '忘', '知': '知',
+      '懂': '懂', '認': '认', '識': '识', '解': '解', '決': '决', '定': '定',
+      '選': '选', '擇': '择', '準': '准', '備': '备', '計': '计', '劃': '划',
+      '打': '打', '算': '算', '試': '试', '驗': '验', '考': '考', '成': '成',
+      '績': '绩', '功': '功', '課': '课', '業': '业', '題': '题', '答': '答',
+      '案': '案', '假': '假', '實': '实',
+      '際': '际', '情': '情', '況': '况', '事': '事', '物': '物',
+      '種': '种', '類': '类', '樣': '样', '式': '式', '法': '法', '則': '则',
+      '規': '规', '矩': '矩', '禮': '礼', '貌': '貌', '客': '客', '氣': '气',
+      '抱': '抱', '歉': '歉', '原': '原', '諒': '谅',
+      '別': '别', '擔': '担', '緊': '紧', '放': '放',
+      '鬆': '松', '舒': '舒', '愉': '愉',
+      '傷': '伤', '哭': '哭', '笑': '笑',
+      '怒': '怒', '怕': '怕', '驚': '惊', '訝': '讶', '奇': '奇',
+      '怪': '怪', '特': '特', '普': '普', '通': '通', '簡': '简',
+      '單': '单', '複': '复', '雜': '杂', '重': '重', '要': '要', '必': '必',
+      '須': '须', '應': '应', '該': '该', '可': '可', '能': '能', '會': '会',
+      '許': '许', '或': '或', '者': '者', '而': '而', '且': '且', '並': '并',
+      '不': '不', '僅': '仅', '雖': '虽', '然': '然', '卻': '却', '如': '如',
+      '萬': '万', '一': '一', '只': '只',
+      '無': '无', '論': '论', '管': '管', '除': '除', '了': '了', '外': '外',
+      '內': '内', '裡': '里', '裏': '里', '邊': '边', '旁': '旁', '面': '面',
+      '前': '前', '後': '后', '左': '左', '右': '右', '上': '上', '下': '下',
+      '中': '中', '央': '央', '周': '周', '圍': '围', '附': '附', '近': '近',
+      '斜': '斜', '角': '角', '度': '度', '數': '数',
+      '量': '量', '級': '级', '次': '次', '遍': '遍', '趟': '趟',
+      '陣': '阵', '子': '子',
+      '阿': '阿', '你': '你', '我': '我', '他': '他', '她': '她', '它': '它',
+      '牠': '它', '您': '您', '咱': '咱', '自': '自', '己': '己',
+      '每': '每', '各': '各', '某': '某', '任': '任',
+      '何': '何', '全': '全', '部': '部', '半': '半',
+      '獨': '独', '共': '共', '總': '总',
+      '合': '合', '加': '加', '減': '减', '乘': '乘',
+      '等': '等', '於': '于', '約': '约', '概': '概'
+    };
+
+    // Offline comprehensive fallback dictionary (characters + words)
+    const LOCAL_DICT = {
+      '馬': { pinyins: ['mǎ'], def: 'horse; surname' },
+      '不': { pinyins: ['bù', 'bú'], def: 'no, not, un-; negative prefix' },
+      '錯': { pinyins: ['cuò'], def: 'error, mistake; incorrect, wrong' },
+      '我': { pinyins: ['wǒ'], def: 'I, me, my; our, us' },
+      '你': { pinyins: ['nǐ'], def: 'you, second person pronoun' },
+      '好': { pinyins: ['hǎo', 'hào'], def: 'good, excellent, fine; proper, suitable; well' },
+      '阿': { pinyins: ['ā', 'ē'], def: 'an initial particle, a prefix used for names; used in transliterations' },
+      '了': { pinyins: ['le', 'liǎo'], def: 'clear; to finish; particle of completed action' },
+      '子': { pinyins: ['zi', 'zǐ'], def: 'son, child; seed, egg; fruit; small thing' },
+      '打': { pinyins: ['dǎ', 'dá'], def: 'to attack, to beat, to hit, to strike; dozen' },
+      '算': { pinyins: ['suàn'], def: 'to calculate, to count; to figure, to plan' },
+      '的': { pinyins: ['de', 'dí', 'dì'], def: 'of; possessive particle; really and truly' },
+      '是': { pinyins: ['shì'], def: 'to be; right, correct; this' },
+      '在': { pinyins: ['zài'], def: 'at, in, on; to exist; currently' },
+      '有': { pinyins: ['yǒu', 'yòu'], def: 'to have, there is, to exist' },
+      '他': { pinyins: ['tā'], def: 'he, him; other, another' },
+      '她': { pinyins: ['tā'], def: 'she, her' },
+      '們': { pinyins: ['men'], def: 'plural marker for pronouns and animate nouns' },
+      '這': { pinyins: ['zhè', 'zhèi'], def: 'this, these' },
+      '那': { pinyins: ['nà', 'nèi', 'nǎ'], def: 'that, those' },
+      '來': { pinyins: ['lái'], def: 'to come, to arrive; ever since' },
+      '去': { pinyins: ['qù'], def: 'to go, to leave; past, last' },
+      '說': { pinyins: ['shuō', 'shuì'], def: 'to speak, to say, to explain' },
+      '看': { pinyins: ['kàn', 'kān'], def: 'to see, to look at, to read; to watch over' },
+      '想': { pinyins: ['xiǎng'], def: 'to think, to believe; to miss; to want to' },
+      '要': { pinyins: ['yào', 'yāo'], def: 'to want, to need; important; will, shall' },
+      '會': { pinyins: ['huì', 'kuài'], def: 'can, to be able to; meeting; accounting' },
+      '可': { pinyins: ['kě', 'kè'], def: 'can, may, able to; worthy' },
+      '以': { pinyins: ['yǐ'], def: 'to use; according to; so as to' },
+      '很': { pinyins: ['hěn'], def: 'very, quite, awfully' },
+      '也': { pinyins: ['yě'], def: 'also, too, as well' },
+      '都': { pinyins: ['dōu', 'dū'], def: 'all, both; capital city' },
+      '就': { pinyins: ['jiù'], def: 'then, at once, right away; concerning' },
+      '還': { pinyins: ['hái', 'huán'], def: 'still, yet, also; to return, to give back' },
+      '行': { pinyins: ['xíng', 'háng'], def: 'to walk, to go; all right; row, profession' },
+      '長': { pinyins: ['cháng', 'zhǎng'], def: 'long; length; chief, head, to grow' },
+      '得': { pinyins: ['dé', 'de', 'děi'], def: 'to obtain, to get; structural particle; must' },
+      '重': { pinyins: ['zhòng', 'chóng'], def: 'heavy, weighty, important; to repeat' },
+      '樂': { pinyins: ['lè', 'yuè'], def: 'happy, cheerful, joyful; music' },
+      '數': { pinyins: ['shù', 'shǔ'], def: 'number, figure; to count, to enumerate' },
+      '覺': { pinyins: ['jué', 'jiào'], def: 'to feel, to sense; sleep, nap' },
+      '教': { pinyins: ['jiāo', 'jiào'], def: 'to teach, to instruct; religion, teaching' },
+      '為': { pinyins: ['wèi', 'wéi'], def: 'for, because of; to act as, to become' },
+      '只': { pinyins: ['zhǐ', 'zhī'], def: 'only, merely, just; measure word for animals/one of a pair' },
+      '發': { pinyins: ['fā', 'fà'], def: 'to send out, to issue, to develop; hair' },
+      '少': { pinyins: ['shǎo', 'shào'], def: 'few, little, less; young, youth' },
+      '中': { pinyins: ['zhōng', 'zhòng'], def: 'center, middle, China; to hit (the mark)' },
+      '和': { pinyins: ['hé', 'hè', 'huó'], def: 'and, with; harmonious, gentle; peace' },
+      '地': { pinyins: ['dì', 'de'], def: 'earth, ground, field, place; adverbial particle' },
+      '著': { pinyins: ['zhe', 'zháo', 'zhuó'], def: 'aspect particle; to touch, to catch; to wear' },
+      '過': { pinyins: ['guò', 'guo'], def: 'to pass, to cross; experiential particle' },
+      '分': { pinyins: ['fēn', 'fèn'], def: 'to divide, to separate; minute, cent; part, share' },
+      '間': { pinyins: ['jiān', 'jiàn'], def: 'between, among; room, space; interval' },
+      '相': { pinyins: ['xiāng', 'xiàng'], def: 'each other, mutual; appearance, photograph' },
+      '難': { pinyins: ['nán', 'nàn'], def: 'difficult, hard; disaster, calamity' },
+      '空': { pinyins: ['kōng', 'kòng'], def: 'empty, air, sky; free time, leisure' },
+      '便': { pinyins: ['pián', 'biàn'], def: 'convenient, handy; inexpensive (in 便宜)' },
+      '學': { pinyins: ['xué'], def: 'to learn, to study; school, science' },
+      '習': { pinyins: ['xí'], def: 'to practice, to study; habit, custom' },
+      '漢': { pinyins: ['hàn'], def: 'Han ethnic group; Chinese language' },
+      '字': { pinyins: ['zì'], def: 'Chinese character, letter, word' },
+      '人': { pinyins: ['rén'], def: 'person, people, human being' },
+      '大': { pinyins: ['dà', 'dài'], def: 'big, large, great, older' },
+      '小': { pinyins: ['xiǎo'], def: 'small, little, young' },
+      '上': { pinyins: ['shàng', 'shǎng'], def: 'above, up, top; to go up, to attend' },
+      '下': { pinyins: ['xià'], def: 'below, down, under; next; to go down' },
+      '天': { pinyins: ['tiān'], def: 'day, sky, heaven; weather' },
+      '水': { pinyins: ['shuǐ'], def: 'water, river, liquid' },
+      '火': { pinyins: ['huǒ'], def: 'fire, flame; anger' },
+      '山': { pinyins: ['shān'], def: 'mountain, hill' },
+      '日': { pinyins: ['rì'], def: 'sun; day, date' },
+      '月': { pinyins: ['yuè'], def: 'moon; month' },
+      '木': { pinyins: ['mù'], def: 'tree, wood, timber' },
+      '心': { pinyins: ['xīn'], def: 'heart, mind, intention' },
+      '手': { pinyins: ['shǒu'], def: 'hand; handy, skill' },
+      '口': { pinyins: ['kǒu'], def: 'mouth, opening, entrance' },
+      '目': { pinyins: ['mù'], def: 'eye; item, list' },
+      '耳': { pinyins: ['ěr'], def: 'ear' },
+      '田': { pinyins: ['tián'], def: 'field, farmland' },
+      '門': { pinyins: ['mén'], def: 'door, gate, entrance' },
+      '書': { pinyins: ['shū'], def: 'book, letter, document; to write' },
+      '寫': { pinyins: ['xiě'], def: 'to write, to compose, to depict' },
+      '讀': { pinyins: ['dú', 'dòu'], def: 'to read, to study; pause in reading' },
+      '聽': { pinyins: ['tīng'], def: 'to listen, to hear, to obey' },
+      '吃': { pinyins: ['chī'], def: 'to eat, to consume' },
+      '喝': { pinyins: ['hē', 'hè'], def: 'to drink; to shout loudly' },
+      '茶': { pinyins: ['chá'], def: 'tea, tea plant' },
+      '飯': { pinyins: ['fàn'], def: 'cooked rice, meal, food' },
+      '家': { pinyins: ['jiā'], def: 'home, family, household; specialist' },
+      '愛': { pinyins: ['ài'], def: 'to love, affection, to be fond of' },
+      '喜': { pinyins: ['xǐ'], def: 'to be fond of, to like, happy, joyful' },
+      '歡': { pinyins: ['huān'], def: 'joyous, happy, pleased' },
+      '謝': { pinyins: ['xiè'], def: 'to thank; to apologize; surname' },
+      '請': { pinyins: ['qǐng'], def: 'please; to invite, to request' },
+      '問': { pinyins: ['wèn'], def: 'to ask, to inquire' },
+      '對': { pinyins: ['duì'], def: 'right, correct; toward, opposite' },
+      '起': { pinyins: ['qǐ'], def: 'to rise, to get up, to start' },
+      '沒': { pinyins: ['méi', 'mò'], def: 'not have, there is not; to sink, to drown' },
+      '關': { pinyins: ['guān'], def: 'to close, to shut; mountain pass; to concern' },
+      '係': { pinyins: ['xì', 'jì'], def: 'to connect, relation, system; to tie' },
+      '再': { pinyins: ['zài'], def: 'again, once more, then' },
+      '見': { pinyins: ['jiàn', 'xiàn'], def: 'to see, to meet; to appear' },
+      '華': { pinyins: ['huá'], def: 'magnificent, splendid; China, Chinese' },
+      '語': { pinyins: ['yǔ'], def: 'language, speech, dialect, words' },
+      '到': { pinyins: ['dào'], def: 'to arrive, to reach; until, up to' },
+      '台': { pinyins: ['tái'], def: 'platform, stage, desk; Taiwan (abbr.)' },
+      '臺': { pinyins: ['tái'], def: 'platform, stage, terrace; Taiwan' },
+      '灣': { pinyins: ['wān'], def: 'bay, gulf; to moor (a boat)' },
+      '文': { pinyins: ['wén'], def: 'language, culture, writing, literature' },
+      '課': { pinyins: ['kè'], def: 'lesson, class, course, subject' },
+      '國': { pinyins: ['guó'], def: 'country, nation, state' }
+    };
+
+    const LOCAL_WORD_DICT = {
+      '不錯': ['correct', 'right', 'not bad', 'pretty good'],
+      '你好': ['hello; hi'],
+      '打算': ['to plan', 'to intend', 'to calculate', 'plan', 'intention', 'calculation'],
+      '謝謝': ['thank you', 'thanks'],
+      '對不起': ['I am sorry', 'excuse me', 'pardon me'],
+      '沒關係': ['it does not matter', 'never mind', 'that is all right'],
+      '再見': ['goodbye', 'see you again'],
+      '喜歡': ['to like', 'to be fond of'],
+      '學習': ['to learn', 'to study'],
+      '漢字': ['Chinese character'],
+      '台灣': ['Taiwan'],
+      '臺灣': ['Taiwan'],
+      '學生': ['student'],
+      '老師': ['teacher'],
+      '朋友': ['friend'],
+      '請問': ['excuse me', 'may I ask'],
+      '什麼': ['what'],
+      '怎麼': ['how', 'why'],
+      '為什麼': ['why', 'for what reason'],
+      '因為': ['because', 'owing to'],
+      '所以': ['therefore', 'so', 'as a result'],
+      '但是': ['but', 'however'],
+      '可以': ['can', 'may', 'possible', 'able to'],
+      '知道': ['to know', 'to be aware of'],
+      '認識': ['to know', 'to recognize', 'to be acquainted with'],
+      '高興': ['happy', 'glad', 'willing'],
+      '快樂': ['happy', 'merry'],
+      '漂亮': ['pretty', 'beautiful'],
+      '可愛': ['adorable', 'cute', 'lovely'],
+      '方便': ['convenient', 'handy'],
+      '便宜': ['cheap', 'inexpensive'],
+      '非常': ['very', 'extremely', 'extraordinary'],
+      '現在': ['now', 'at present', 'currently'],
+      '今天': ['today', 'at the present'],
+      '明天': ['tomorrow'],
+      '昨天': ['yesterday'],
+      '時間': ['time', 'period'],
+      '天氣': ['weather'],
+      '吃飯': ['to have a meal', 'to eat'],
+      '喝茶': ['to drink tea'],
+      '看書': ['to read', 'to study'],
+      '寫字': ['to write characters'],
+      '說話': ['to speak', 'to talk', 'to say']
+    };
+
+    // =========================================================================
+    // 2. HTML ESCAPE & PINYIN / ZHUYIN CONVERSION UTILITIES
+    // =========================================================================
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const TONE_MAP = {
+      a: ['ā', 'á', 'ǎ', 'à', 'a'],
+      e: ['ē', 'é', 'ě', 'è', 'e'],
+      i: ['ī', 'í', 'ǐ', 'ì', 'i'],
+      o: ['ō', 'ó', 'ǒ', 'ò', 'o'],
+      u: ['ū', 'ú', 'ǔ', 'ù', 'u'],
+      ü: ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'ü'],
+      v: ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'ü']
+    };
+
+    function numberedToToneMark(syl) {
+      if (!syl) return '';
+      const clean = syl.trim();
+      const match = clean.match(/^([a-zA-ZüÜvV:]+)([1-5])$/);
+      if (!match) return clean;
+      let base = match[1].replace(/u:/gi, 'ü').replace(/v/gi, 'ü');
+      const tone = parseInt(match[2], 10);
+      if (tone === 5) return base;
+
+      const lower = base.toLowerCase();
+      let targetIdx = -1;
+
+      if (lower.includes('a')) targetIdx = lower.indexOf('a');
+      else if (lower.includes('e')) targetIdx = lower.indexOf('e');
+      else if (lower.includes('ou')) targetIdx = lower.indexOf('o');
+      else {
+        for (let i = lower.length - 1; i >= 0; i--) {
+          if ('aeoimuü'.includes(lower[i]) && lower[i] !== 'm') {
+            targetIdx = i;
+            break;
+          }
+        }
+      }
+
+      if (targetIdx === -1) return base;
+      const ch = lower[targetIdx];
+      const isUpper = base[targetIdx] !== lower[targetIdx];
+      let accented = (TONE_MAP[ch] && TONE_MAP[ch][tone - 1]) || base[targetIdx];
+      if (isUpper) accented = accented.toUpperCase();
+      return base.slice(0, targetIdx) + accented + base.slice(targetIdx + 1);
+    }
+
+    function toneMarkToNumbered(syl) {
+      if (!syl) return '';
+      let s = syl.trim().toLowerCase();
+      if (/^[a-zü]+[1-5]$/.test(s)) return s.replace(/v/g, 'ü');
+
+      let tone = 5;
+      const rev = {
+        'ā': ['a', 1], 'á': ['a', 2], 'ǎ': ['a', 3], 'à': ['a', 4],
+        'ē': ['e', 1], 'é': ['e', 2], 'ě': ['e', 3], 'è': ['e', 4],
+        'ī': ['i', 1], 'í': ['i', 2], 'ǐ': ['i', 3], 'ì': ['i', 4],
+        'ō': ['o', 1], 'ó': ['o', 2], 'ǒ': ['o', 3], 'ò': ['o', 4],
+        'ū': ['u', 1], 'ú': ['u', 2], 'ǔ': ['u', 3], 'ù': ['u', 4],
+        'ǖ': ['ü', 1], 'ǘ': ['ü', 2], 'ǚ': ['ü', 3], 'ǜ': ['ü', 4]
+      };
+      let out = '';
+      for (const ch of s) {
+        if (rev[ch]) {
+          out += rev[ch][0];
+          tone = rev[ch][1];
+        } else {
+          out += ch === 'v' ? 'ü' : ch;
+        }
+      }
+      return out + tone;
+    }
+
+    const ZHUYIN_INITIALS = {
+      b: 'ㄅ', p: 'ㄆ', m: 'ㄇ', f: 'ㄈ',
+      d: 'ㄉ', t: 'ㄊ', n: 'ㄋ', l: 'ㄌ',
+      g: 'ㄍ', k: 'ㄎ', h: 'ㄏ',
+      j: 'ㄐ', q: 'ㄑ', x: 'ㄒ',
+      zh: 'ㄓ', ch: 'ㄔ', sh: 'ㄕ', r: 'ㄖ',
+      z: 'ㄗ', c: 'ㄘ', s: 'ㄙ'
+    };
+
+    const ZHUYIN_STANDALONE = {
+      zhi: 'ㄓ', chi: 'ㄔ', shi: 'ㄕ', ri: 'ㄖ',
+      zi: 'ㄗ', ci: 'ㄘ', si: 'ㄙ',
+      yi: 'ㄧ', wu: 'ㄨ', yu: 'ㄩ',
+      ya: 'ㄧㄚ', yo: 'ㄧㄛ', ye: 'ㄧㄝ', yai: 'ㄧㄞ',
+      yao: 'ㄧㄠ', you: 'ㄧㄡ', yan: 'ㄧㄢ', yin: 'ㄧㄣ',
+      yang: 'ㄧㄤ', ying: 'ㄧㄥ', yong: 'ㄩㄥ',
+      wa: 'ㄨㄚ', wo: 'ㄨㄛ', wai: 'ㄨㄞ', wei: 'ㄨㄟ',
+      wan: 'ㄨㄢ', wen: 'ㄨㄣ', wang: 'ㄨㄤ', weng: 'ㄨㄥ',
+      yue: 'ㄩㄝ', yuan: 'ㄩㄢ', yun: 'ㄩㄣ',
+      a: 'ㄚ', o: 'ㄛ', e: 'ㄜ', eh: 'ㄝ', ai: 'ㄞ', ei: 'ㄟ',
+      ao: 'ㄠ', ou: 'ㄡ', an: 'ㄢ', en: 'ㄣ', ang: 'ㄤ', eng: 'ㄥ', er: 'ㄦ'
+    };
+
+    const ZHUYIN_FINALS = {
+      a: 'ㄚ', o: 'ㄛ', e: 'ㄜ', ai: 'ㄞ', ei: 'ㄟ', ao: 'ㄠ', ou: 'ㄡ',
+      an: 'ㄢ', en: 'ㄣ', ang: 'ㄤ', eng: 'ㄥ', er: 'ㄦ',
+      i: 'ㄧ', ia: 'ㄧㄚ', io: 'ㄧㄛ', ie: 'ㄧㄝ', iao: 'ㄧㄠ', iou: 'ㄧㄡ', iu: 'ㄧㄡ',
+      ian: 'ㄧㄢ', in: 'ㄧㄣ', iang: 'ㄧㄤ', ing: 'ㄧㄥ',
+      u: 'ㄨ', ua: 'ㄨㄚ', uo: 'ㄨㄛ', uai: 'ㄨㄞ', uei: 'ㄨㄟ', ui: 'ㄨㄟ',
+      uan: 'ㄨㄢ', uen: 'ㄨㄣ', un: 'ㄨㄣ', uang: 'ㄨㄤ', ueng: 'ㄨㄥ', ong: 'ㄨㄥ',
+      ü: 'ㄩ', üe: 'ㄩㄝ', üan: 'ㄩㄢ', ün: 'ㄩㄣ', iong: 'ㄩㄥ'
+    };
+
+    const ZHUYIN_TONES = { 1: '', 2: 'ˊ', 3: 'ˇ', 4: 'ˋ', 5: '˙' };
+
+    function singlePinyinToZhuyinParts(rawSyllable) {
+      const numbered = toneMarkToNumbered(rawSyllable);
+      const m = numbered.match(/^([a-zü]+)([1-5])$/);
+      if (!m) {
+        return { chars: Array.from(rawSyllable), tone: '' };
+      }
+      let body = m[1];
+      const toneNum = parseInt(m[2], 10);
+      const toneSymbol = ZHUYIN_TONES[toneNum] || '';
+
+      if (ZHUYIN_STANDALONE[body]) {
+        return { chars: Array.from(ZHUYIN_STANDALONE[body]), tone: toneSymbol };
+      }
+
+      let initial = '';
+      let rest = body;
+      for (const init of ['zh', 'ch', 'sh']) {
+        if (body.startsWith(init)) {
+          initial = ZHUYIN_INITIALS[init];
+          rest = body.slice(2);
+          break;
+        }
+      }
+      if (!initial && body.length > 0 && ZHUYIN_INITIALS[body[0]]) {
+        initial = ZHUYIN_INITIALS[body[0]];
+        rest = body.slice(1);
+      }
+
+      if (['ㄐ', 'ㄑ', 'ㄒ'].includes(initial) && rest.startsWith('u')) {
+        rest = 'ü' + rest.slice(1);
+      }
+
+      const finalStr = ZHUYIN_FINALS[rest] || rest;
+      const combined = initial + finalStr;
+      return { chars: Array.from(combined), tone: toneSymbol };
+    }
+
+    function renderVerticalZhuyinHTML(pinyinDisplay) {
+      if (!pinyinDisplay) return '';
+      const variants = pinyinDisplay.split('/').map((v) => v.trim()).filter(Boolean);
+      const variantHTMLs = variants.map((variant) => {
+        const syllables = variant.split(/\s+/).filter(Boolean);
+        return syllables.map((syl) => {
+          const { chars, tone } = singlePinyinToZhuyinParts(syl);
+          if (!chars.length) return '';
+          const isNeutral = tone === '˙';
+          const lastIdx = chars.length - 1;
+          const rows = chars.map((ch, idx) => {
+            const sideTone = (!isNeutral && tone && idx === lastIdx)
+              ? `<span class="zhuyin-side-tone">${escapeHtml(tone)}</span>`
+              : '';
+            return `<span class="zhuyin-char-row">${escapeHtml(ch)}${sideTone}</span>`;
+          }).join('');
+          const neutralDot = isNeutral ? `<span class="zhuyin-neutral-dot">˙</span>` : '';
+          return `<span class="zhuyin-syllable ${isNeutral ? 'has-neutral-tone' : ''}">${neutralDot}${rows}</span>`;
+        }).join('');
+      });
+
+      return `<span class="zhuyin-vertical-group">${variantHTMLs.join('<span class="text-slate-400 font-bold text-xs px-0.5">/</span>')}</span>`;
+    }
+
+    // =========================================================================
+    // 3. APPLICATION STATE & CACHES
+    // =========================================================================
+
+    const state = {
+      rawInput: '馬(不錯)我 (你好) 阿了子 (打算)',
+      items: [],          // [{ id, char, pinyin: 'bù', definition: '...', groupId: null | string }]
+      wordGroups: {},     // { [groupId]: { id, word, definitions: ['correct', 'right', ...] } }
+      sheetTitle: 'Vocabulary',
+      sheetSubtitle: 'Name:                Score:',
+      pronunciationMode: 'pinyin', // 'pinyin' | 'zhuyin' | 'both' | 'none'
+      showPageNumbers: true,
+      gridStyle: 'mizige',         // 'mizige' | 'tianzige' | 'jiugongge' | 'blank'
+      boxesPerRow: 10,
+      charsPerPage: 5,
+      innerTracingCount: 0,
+      strokeColor: '#ef4444'
+    };
+
+    const charInfoCache = new Map();
+    const wordDefCache = new Map();
+    const strokeCache = new Map();
+    let toastTimer = null;
+
+    function showToast(message) {
+      const el = document.getElementById('toastMessage');
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', 'translate-y-2');
+      }, 2600);
+    }
+
+    // Ensure MOE Standard Kai font is registered & ready before rendering/exporting
+    let fontLoadPromise = null;
+    let moeKaiFontBuffer = null;
+    let moeKaiBlobUrl = null;
+    async function ensureMoeKaiFontLoaded() {
+      if (fontLoadPromise) return fontLoadPromise;
+      fontLoadPromise = (async () => {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+          const fontUrls = [
+            './edukai-4.0.ttf',
+            './edukai.ttf',
+            'https://cdn.jsdelivr.net/npm/@fontpkg/tw-moe-std-kai@4.0.0/edukai-4.0.ttf',
+            'https://cdn.jsdelivr.net/gh/XiaoPanPanKevinPan/fontCollection@main/edukai-4.0.ttf'
+          ];
+          for (const url of fontUrls) {
+            try {
+              const res = await fetch(url, { mode: 'cors' });
+              if (!res.ok) continue;
+              const buf = await res.arrayBuffer();
+              if (buf && buf.byteLength > 10000) {
+                moeKaiFontBuffer = buf;
+                moeKaiBlobUrl = URL.createObjectURL(new Blob([buf], { type: 'font/ttf' }));
+                const face = new FontFace('TW-MOE-Std-Kai-Web', buf, {
+                  weight: '100 900',
+                  style: 'normal'
+                });
+                await face.load();
+                document.fonts.add(face);
+                break;
+              }
+            } catch (_) {
+              // Try next fallback URL
+            }
+          }
+        } catch (_) {
+          // Fallback to local system Kai font
+        }
+      })();
+      return fontLoadPromise;
+    }
+
+    function toSimplified(char) {
+      return TRAD_TO_SIMP[char] || char;
+    }
+
+    function isCJKChar(ch) {
+      return /[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch);
+    }
+
+    // =========================================================================
+    // 4. DICTIONARY & STROKE ORDER FETCHERS
+    // =========================================================================
+
+    function getPrimaryPinyin(char) {
+      if (LOCAL_DICT[char] && LOCAL_DICT[char].pinyins && LOCAL_DICT[char].pinyins.length > 0) {
+        return LOCAL_DICT[char].pinyins[0];
+      }
+      try {
+        if (window.pinyinPro && typeof window.pinyinPro.pinyin === 'function') {
+          const py = window.pinyinPro.pinyin(char, { toneType: 'symbol', type: 'array' });
+          if (Array.isArray(py) && py[0]) return py[0];
+        }
+      } catch (_) {
+        // Ignore and fallback
+      }
+      return '';
+    }
+
+    async function fetchCharInfo(char) {
+      if (charInfoCache.has(char)) {
+        return charInfoCache.get(char);
+      }
+
+      const fallbackPinyin = getPrimaryPinyin(char);
+      const localEntry = LOCAL_DICT[char];
+      if (localEntry) {
+        const result = {
+          pinyin: fallbackPinyin || (localEntry.pinyins && localEntry.pinyins[0]) || '',
+          definition: localEntry.def || ''
+        };
+        charInfoCache.set(char, result);
+        return result;
+      }
+
+      // Try online CCDB API for Unihan English definition
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(
+          `https://ccdb.hemiola.com/characters/string/${encodeURIComponent(char)}?fields=kDefinition,kMandarin`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timeout);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            const row = data[0];
+            let py = fallbackPinyin;
+            if (!py && row.kMandarin) {
+              const firstMandarin = String(row.kMandarin).split(/\s+/)[0].toLowerCase();
+              py = numberedToToneMark(firstMandarin);
+            }
+            const def = row.kDefinition ? String(row.kDefinition).toLowerCase() : '';
+            const result = { pinyin: py, definition: def };
+            charInfoCache.set(char, result);
+            return result;
+          }
+        }
+      } catch (_) {
+        // Fallback if network unavailable
+      }
+
+      const fallbackResult = { pinyin: fallbackPinyin, definition: '' };
+      charInfoCache.set(char, fallbackResult);
+      return fallbackResult;
+    }
+
+    async function fetchWordDefinitions(word) {
+      if (wordDefCache.has(word)) {
+        return [...wordDefCache.get(word)];
+      }
+
+      if (LOCAL_WORD_DICT[word]) {
+        const defs = [...LOCAL_WORD_DICT[word]];
+        wordDefCache.set(word, defs);
+        return defs;
+      }
+
+      // Check simplified equivalent in local dictionary
+      const simpWord = Array.from(word).map(toSimplified).join('');
+      if (LOCAL_WORD_DICT[simpWord]) {
+        const defs = [...LOCAL_WORD_DICT[simpWord]];
+        wordDefCache.set(word, defs);
+        return defs;
+      }
+
+      // Try MyMemory translation fallback for unknown multi-character words
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(
+          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=zh-TW|en`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timeout);
+        if (res.ok) {
+          const data = await res.json();
+          const translated = data && data.responseData && data.responseData.translatedText;
+          if (translated && translated.toLowerCase() !== word.toLowerCase()) {
+            const parts = translated
+              .split(/[,;/]/)
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean)
+              .slice(0, 4);
+            if (parts.length > 0) {
+              wordDefCache.set(word, parts);
+              return [...parts];
+            }
+          }
+        }
+      } catch (_) {
+        // Fallback to empty list
+      }
+
+      wordDefCache.set(word, []);
+      return [];
+    }
+
+    async function fetchStrokeData(char) {
+      if (strokeCache.has(char)) {
+        return strokeCache.get(char);
+      }
+
+      const candidates = [char];
+      const simp = toSimplified(char);
+      if (simp !== char) candidates.push(simp);
+
+      for (const target of candidates) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 4000);
+          const res = await fetch(
+            `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(target)}.json`,
+            { signal: controller.signal }
+          );
+          clearTimeout(timeout);
+          if (res.ok) {
+            const json = await res.json();
+            if (json && Array.isArray(json.strokes) && json.strokes.length > 0) {
+              strokeCache.set(char, json.strokes);
+              return json.strokes;
+            }
+          }
+        } catch (_) {
+          // Try next candidate
+        }
+      }
+
+      strokeCache.set(char, null);
+      return null;
+    }
+
+    // =========================================================================
+    // 5. INPUT PARSING & STATE SYNCHRONIZATION
+    // =========================================================================
+
+    async function syncFromRawInput(rawText) {
+      state.rawInput = rawText;
+
+      // Preserve existing user edits by character & word
+      const prevCharEdits = new Map();
+      for (const item of state.items) {
+        if (!prevCharEdits.has(item.char)) {
+          prevCharEdits.set(item.char, {
+            pinyin: item.pinyin,
+            definition: item.definition
+          });
+        }
+      }
+
+      const prevWordEdits = new Map();
+      for (const grp of Object.values(state.wordGroups)) {
+        if (!prevWordEdits.has(grp.word)) {
+          prevWordEdits.set(grp.word, [...grp.definitions]);
+        }
+      }
+
+      const newItems = [];
+      const newWordGroups = {};
+      let inParen = false;
+      let currentGroupId = null;
+      let currentGroupChars = [];
+      let groupCounter = 0;
+
+      const finalizeGroup = () => {
+        if (currentGroupId && currentGroupChars.length > 0) {
+          const wordStr = currentGroupChars.join('');
+          newWordGroups[currentGroupId] = {
+            id: currentGroupId,
+            word: wordStr,
+            definitions: prevWordEdits.has(wordStr) ? [...prevWordEdits.get(wordStr)] : []
+          };
+        }
+        currentGroupId = null;
+        currentGroupChars = [];
+      };
+
+      for (const ch of Array.from(rawText)) {
+        if (ch === '(' || ch === '（') {
+          if (inParen) finalizeGroup();
+          inParen = true;
+          groupCounter += 1;
+          currentGroupId = `grp_${groupCounter}`;
+          currentGroupChars = [];
+          continue;
+        }
+        if (ch === ')' || ch === '）') {
+          if (inParen) {
+            finalizeGroup();
+            inParen = false;
+          }
+          continue;
+        }
+        if (isCJKChar(ch)) {
+          const saved = prevCharEdits.get(ch);
+          const itemId = `item_${newItems.length}_${ch}`;
+          if (inParen) {
+            currentGroupChars.push(ch);
+          }
+          newItems.push({
+            id: itemId,
+            char: ch,
+            pinyin: saved ? saved.pinyin : getPrimaryPinyin(ch),
+            definition: saved ? saved.definition : (LOCAL_DICT[ch]?.def || ''),
+            groupId: inParen ? currentGroupId : null
+          });
+        }
+      }
+      if (inParen) finalizeGroup();
+
+      state.items = newItems;
+      state.wordGroups = newWordGroups;
+
+      renderCharEditorList();
+      renderWordEditorList();
+      renderWorksheet();
+
+      // Asynchronously fetch missing dictionary definitions & stroke order data
+      const uniqueChars = [...new Set(newItems.map((i) => i.char))];
+      const groupEntries = Object.values(newWordGroups);
+
+      await Promise.all([
+        ...uniqueChars.map(async (ch) => {
+          const info = await fetchCharInfo(ch);
+          let updated = false;
+          for (const item of state.items) {
+            if (item.char === ch) {
+              if (!item.pinyin && info.pinyin) {
+                item.pinyin = info.pinyin;
+                updated = true;
+              }
+              if (!item.definition && info.definition) {
+                item.definition = info.definition;
+                updated = true;
+              }
+            }
+          }
+          if (updated) {
+            renderCharEditorList();
+            renderWorksheet();
+          }
+        }),
+        ...uniqueChars.map(async (ch) => {
+          await fetchStrokeData(ch);
+          renderWorksheet();
+        }),
+        ...groupEntries.map(async (grp) => {
+          if (!prevWordEdits.has(grp.word) && grp.definitions.length === 0) {
+            const defs = await fetchWordDefinitions(grp.word);
+            if (state.wordGroups[grp.id] && state.wordGroups[grp.id].definitions.length === 0 && defs.length > 0) {
+              state.wordGroups[grp.id].definitions = defs;
+              renderWordEditorList();
+              renderWorksheet();
+            }
+          }
+        })
+      ]);
+    }
+
+    // =========================================================================
+    // 6. LEFT SIDEBAR EDITOR RENDERERS
+    // =========================================================================
+
+    function renderCharEditorList() {
+      const container = document.getElementById('charEditorList');
+      if (!container) return;
+
+      if (state.items.length === 0) {
+        container.innerHTML = `
+          <div class="text-xs text-slate-400 py-3 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            請在上方輸入框輸入中文字
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.items.map((item, idx) => `
+        <div class="grid grid-cols-[44px_82px_1fr] gap-2 items-center">
+          <div class="h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center hanzi-glyph text-xl text-slate-900 font-medium">
+            ${escapeHtml(item.char)}
+          </div>
+          <input
+            type="text"
+            data-char-idx="${idx}"
+            data-field="pinyin"
+            value="${escapeHtml(item.pinyin)}"
+            placeholder="拼音"
+            class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+          />
+          <input
+            type="text"
+            data-char-idx="${idx}"
+            data-field="definition"
+            value="${escapeHtml(item.definition)}"
+            placeholder="英文釋義..."
+            class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+          />
+        </div>
+      `).join('');
+
+      container.querySelectorAll('input').forEach((inputEl) => {
+        inputEl.addEventListener('input', (e) => {
+          const idx = parseInt(e.target.dataset.charIdx, 10);
+          const field = e.target.dataset.field;
+          if (state.items[idx]) {
+            state.items[idx][field] = e.target.value;
+            renderWorksheet();
+          }
+        });
+      });
+    }
+
+    function renderWordEditorList() {
+      const section = document.getElementById('wordEditorSection');
+      const container = document.getElementById('wordEditorList');
+      if (!section || !container) return;
+
+      const groups = Object.values(state.wordGroups);
+      if (groups.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+
+      container.innerHTML = groups.map((grp) => {
+        const chipsHTML = grp.definitions.map((def, chipIdx) => `
+          <span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-xs text-slate-800">
+            <span>${escapeHtml(def)}</span>
+            <button
+              type="button"
+              data-remove-group="${escapeHtml(grp.id)}"
+              data-chip-idx="${chipIdx}"
+              class="text-slate-400 hover:text-red-500 font-bold leading-none cursor-pointer"
+              title="移除此釋義"
+            >&times;</button>
+          </span>
+        `).join('');
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="hanzi-glyph text-base font-bold text-slate-900">${escapeHtml(grp.word)}</span>
+              <span class="text-[11px] text-slate-400">${grp.word.length} 字詞組</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${chipsHTML}
+              <input
+                type="text"
+                data-add-group="${escapeHtml(grp.id)}"
+                placeholder="+ 輸入釋義後按 Enter"
+                class="min-w-[130px] flex-1 bg-white rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-remove-group]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const gid = e.currentTarget.dataset.removeGroup;
+          const chipIdx = parseInt(e.currentTarget.dataset.chipIdx, 10);
+          if (state.wordGroups[gid]) {
+            state.wordGroups[gid].definitions.splice(chipIdx, 1);
+            renderWordEditorList();
+            renderWorksheet();
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-add-group]').forEach((inputEl) => {
+        inputEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const gid = e.currentTarget.dataset.addGroup;
+            const val = e.currentTarget.value.trim();
+            if (val && state.wordGroups[gid]) {
+              state.wordGroups[gid].definitions.push(val);
+              renderWordEditorList();
+              renderWorksheet();
+            }
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7. WORKSHEET SVG & ROW RENDERING HELPERS
+    // =========================================================================
+
+    function buildGridOverlaySVG(style) {
+      if (style === 'blank') return '';
+
+      if (style === 'tianzige') {
+        return `
+          <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="50" y1="0" x2="50" y2="100" stroke="#cbd5e1" stroke-width="0.9" stroke-dasharray="2.5,2.5" />
+            <line x1="0" y1="50" x2="100" y2="50" stroke="#cbd5e1" stroke-width="0.9" stroke-dasharray="2.5,2.5" />
+          </svg>
+        `;
+      }
+
+      if (style === 'jiugongge') {
+        return `
+          <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="33.33" y1="0" x2="33.33" y2="100" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="2.5,2.5" />
+            <line x1="66.66" y1="0" x2="66.66" y2="100" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="2.5,2.5" />
+            <line x1="0" y1="33.33" x2="100" y2="33.33" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="2.5,2.5" />
+            <line x1="0" y1="66.66" x2="100" y2="66.66" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="2.5,2.5" />
+          </svg>
+        `;
+      }
+
+      // Default: 'mizige'
+      return `
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="50" y1="0" x2="50" y2="100" stroke="#cbd5e1" stroke-width="0.85" stroke-dasharray="2.5,2.5" />
+          <line x1="0" y1="50" x2="100" y2="50" stroke="#cbd5e1" stroke-width="0.85" stroke-dasharray="2.5,2.5" />
+          <line x1="0" y1="0" x2="100" y2="100" stroke="#e2e8f0" stroke-width="0.75" stroke-dasharray="2.5,2.5" />
+          <line x1="100" y1="0" x2="0" y2="100" stroke="#e2e8f0" stroke-width="0.75" stroke-dasharray="2.5,2.5" />
+        </svg>
+      `;
+    }
+
+    function buildProgressiveStrokesHTML(char, strokes, activeColor) {
+      if (!strokes || strokes.length === 0) {
+        return `
+          <div class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+            <span class="hanzi-glyph text-2xl text-slate-700">${escapeHtml(char)}</span>
+          </div>
+        `;
+      }
+
+      const total = strokes.length;
+      const diagramSize = total > 16 ? 24 : (total > 12 ? 27 : 31);
+
+      const svgs = strokes.map((_, stepIdx) => {
+        const paths = strokes.map((d, sIdx) => {
+          let fill = '#cbd5e1'; // Upcoming stroke
+          if (sIdx < stepIdx) fill = '#1e293b'; // Completed stroke
+          else if (sIdx === stepIdx) fill = activeColor; // Active stroke
+          return `<path d="${d}" fill="${fill}" />`;
+        }).join('');
+
+        return `
+          <svg
+            width="${diagramSize}"
+            height="${diagramSize}"
+            viewBox="0 0 1024 1024"
+            class="shrink-0 overflow-visible"
+          >
+            <g transform="translate(0, 900) scale(1, -1)">
+              ${paths}
+            </g>
+          </svg>
+        `;
+      }).join('');
+
+      return `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">${svgs}</div>`;
+    }
+
+    function renderPronunciationAndDefHTML(pinyin, definition) {
+      const mode = state.pronunciationMode;
+      const cleanPy = (pinyin || '').trim();
+      const cleanDef = (definition || '').trim();
+
+      let pronHTML = '';
+      if (mode === 'pinyin' && cleanPy) {
+        pronHTML = `<span class="text-[17px] font-bold text-slate-900 tracking-wide">${escapeHtml(cleanPy)}</span>`;
+      } else if (mode === 'zhuyin' && cleanPy) {
+        pronHTML = renderVerticalZhuyinHTML(cleanPy);
+      } else if (mode === 'both' && cleanPy) {
+        pronHTML = `
+          <span class="inline-flex items-center gap-2">
+            <span class="text-[16px] font-bold text-slate-900">${escapeHtml(cleanPy)}</span>
+            ${renderVerticalZhuyinHTML(cleanPy)}
+          </span>
+        `;
+      }
+
+      const defHTML = cleanDef
+        ? `<span class="text-[13px] text-slate-600 leading-snug">${escapeHtml(cleanDef)}</span>`
+        : '';
+
+      if (!pronHTML && !defHTML) return '';
+
+      return `
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          ${pronHTML}
+          ${defHTML}
+        </div>
+      `;
+    }
+
+    function renderWorksheet() {
+      const previewContainer = document.getElementById('previewContainer');
+      if (!previewContainer) return;
+
+      const items = state.items;
+      const perPage = state.charsPerPage;
+
+      // Precompute first and last global indices for each word group to detect cross-page splits
+      const groupFirstGlobal = {};
+      const groupLastGlobal = {};
+      items.forEach((item, globalIdx) => {
+        if (item.groupId) {
+          if (groupFirstGlobal[item.groupId] === undefined) {
+            groupFirstGlobal[item.groupId] = globalIdx;
+          }
+          groupLastGlobal[item.groupId] = globalIdx;
+        }
+      });
+
+      // Chunk items into A4 pages
+      const pages = [];
+      if (items.length === 0) {
+        pages.push([]);
+      } else {
+        for (let i = 0; i < items.length; i += perPage) {
+          pages.push(items.slice(i, i + perPage));
+        }
+      }
+
+      previewContainer.innerHTML = pages.map((pageItems, pageIdx) => {
+        const pageStartGlobalIdx = pageIdx * perPage;
+
+        // Compute contiguous word-group spans on this page
+        const groupRanges = [];
+        let idx = 0;
+        while (idx < pageItems.length) {
+          const gid = pageItems[idx].groupId;
+          if (gid && state.wordGroups[gid]) {
+            let end = idx + 1;
+            while (end < pageItems.length && pageItems[end].groupId === gid) {
+              end++;
+            }
+            const segFirstGlobal = pageStartGlobalIdx + idx;
+            const segLastGlobal = pageStartGlobalIdx + end - 1;
+            groupRanges.push({
+              startIdx: idx,
+              span: end - idx,
+              groupId: gid,
+              continuesFromPrev: segFirstGlobal > groupFirstGlobal[gid],
+              continuesToNext: segLastGlobal < groupLastGlobal[gid]
+            });
+            idx = end;
+          } else {
+            idx++;
+          }
+        }
+
+        const hasGroupsOnPage = groupRanges.length > 0;
+        const groupColumnHTML = hasGroupsOnPage
+          ? `
+            <div class="-ml-[36px] w-[36px] shrink-0 relative">
+              ${groupRanges.map(({ startIdx, span, groupId, continuesFromPrev, continuesToNext }) => {
+                const groupObj = state.wordGroups[groupId];
+                const wordDefText = (groupObj && groupObj.definitions ? groupObj.definitions : []).join(', ');
+
+                // Keep bracket open on whichever end crosses a page boundary so the line pulls across pages
+                const topBorderClass = continuesFromPrev ? '' : 'border-t';
+                const bottomBorderClass = continuesToNext ? '' : 'border-b';
+                const bracketTopOffset = continuesFromPrev ? '0%' : '4%';
+                const bracketHeight = (continuesFromPrev && continuesToNext)
+                  ? '100%'
+                  : ((continuesFromPrev || continuesToNext) ? '96%' : '92%');
+
+                // For non-split word groups, center the English definition vertically across the full bracket.
+                // Only when a word group crosses a page boundary, place its definition beside the last character.
+                const isCrossPage = continuesFromPrev || continuesToNext;
+                const labelTopPct = isCrossPage ? ((span - 1) / span) * 100 : 0;
+                const labelHeightPct = isCrossPage ? (1 / span) * 100 : 100;
+                const usablePageHeight = pageIdx === 0 ? 960 : 1010;
+                const maxLabelPx = isCrossPage
+                  ? Math.floor((usablePageHeight / perPage) - 10)
+                  : Math.floor((usablePageHeight / perPage) * span - 12);
+
+                // Auto-shrink font and wrap to 2 lines if the English definition exceeds single-line length
+                const estimatedOneLinePx = wordDefText.length * 5.3;
+                const isTwoLine = estimatedOneLinePx > maxLabelPx;
+                const labelFontSize = !isTwoLine
+                  ? 10.5
+                  : (wordDefText.length * 4.3 <= maxLabelPx * 1.92 ? 8.5 : 7.5);
+                const maxTwoLineHeightPx = (labelFontSize * 1.15 * 2).toFixed(1);
+
+                const labelStyle = isTwoLine
+                  ? `left: 50%; top: 50%; width: ${maxLabelPx}px; max-height: ${maxTwoLineHeightPx}px; font-size: ${labelFontSize}px; line-height: 1.15; white-space: normal; word-break: break-word; text-align: center; overflow: hidden; transform: translate(-50%, -50%) rotate(-90deg);`
+                  : `left: 50%; top: 50%; max-width: ${maxLabelPx}px; font-size: 10.5px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translate(-50%, -50%) rotate(-90deg);`;
+
+                const labelHTML = (!continuesToNext && wordDefText)
+                  ? `
+                    <div
+                      class="absolute left-0 right-[11px] pointer-events-none"
+                      style="top: ${labelTopPct}%; height: ${labelHeightPct}%;"
+                    >
+                      <span
+                        class="absolute font-normal text-slate-500 tracking-tight"
+                        style="${labelStyle}"
+                      >
+                        ${escapeHtml(wordDefText)}
+                      </span>
+                    </div>
+                  `
+                  : '';
+
+                return `
+                  <div
+                    class="absolute left-0 right-0 z-10 pointer-events-none flex items-start justify-end pr-1"
+                    style="top: ${(startIdx / perPage) * 100}%; height: ${(span / perPage) * 100}%;"
+                  >
+                    ${labelHTML}
+                    <div
+                      class="w-[6px] ${topBorderClass} ${bottomBorderClass} border-l border-slate-500 shrink-0"
+                      style="margin-top: ${bracketTopOffset}; height: ${bracketHeight};"
+                    ></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `
+          : '';
+
+        const rowsHTML = pageItems.map((item, rowIdx) => {
+          const isLastRow = rowIdx === pageItems.length - 1;
+          const strokes = strokeCache.get(item.char) || null;
+          const strokeOrderHTML = buildProgressiveStrokesHTML(item.char, strokes, state.strokeColor);
+
+          const totalBoxes = state.boxesPerRow;
+          const extraTracing = Math.min(state.innerTracingCount, totalBoxes - 1);
+          const boxSizePx = Math.round(722 / totalBoxes);
+          const traceFontSize = totalBoxes >= 12 ? '48px' : (totalBoxes >= 10 ? '56px' : '64px');
+
+          let boxesHTML = '';
+          for (let b = 0; b < totalBoxes; b++) {
+            const isFirstTrace = b === 0;
+            const isExtraTrace = b > 0 && b <= extraTracing;
+            const borderClasses = b === 0 ? 'border border-slate-400' : 'border-y border-r border-slate-400';
+            const glyphColor = isFirstTrace
+              ? 'text-slate-400'
+              : (isExtraTrace ? 'text-slate-300' : 'text-transparent');
+
+            boxesHTML += `
+              <div
+                class="relative flex-1 ${borderClasses} bg-white flex items-center justify-center overflow-hidden"
+                style="height: ${boxSizePx}px;"
+              >
+                ${buildGridOverlaySVG(state.gridStyle)}
+                <span class="relative z-10 hanzi-glyph ${glyphColor} leading-none" style="font-size: ${traceFontSize};">
+                  ${(isFirstTrace || isExtraTrace) ? escapeHtml(item.char) : ''}
+                </span>
+              </div>
+            `;
+          }
+
+          return `
+            <div
+              class="min-w-0 flex flex-col justify-center gap-2.5 py-2 ${isLastRow ? '' : 'border-b border-slate-300'}"
+              style="height: calc(100% / ${perPage});"
+            >
+              <!-- Top Row: Bold Main Demonstration Character + Pinyin/Definition & Progressive Stroke Order -->
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="shrink-0 flex items-center justify-center"
+                  style="width: ${boxSizePx}px; height: ${boxSizePx}px;"
+                >
+                  <span class="hanzi-main-bold leading-none text-slate-900" style="font-size: ${traceFontSize};">
+                    ${escapeHtml(item.char)}
+                  </span>
+                </div>
+
+                <div class="flex-1 min-w-0 flex flex-col justify-center gap-3">
+                  <div>
+                    ${renderPronunciationAndDefHTML(item.pinyin, item.definition)}
+                  </div>
+                  <div>
+                    ${strokeOrderHTML}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom Row: Full-Width Practice Grid Boxes -->
+              <div class="flex w-full">
+                ${boxesHTML}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const emptyStateHTML = pageItems.length === 0
+          ? `
+            <div class="flex-1 flex items-center justify-center text-slate-400 text-sm">
+              請在左側輸入漢字以產生練習學習單
+            </div>
+          `
+          : '';
+
+        const footerHTML = state.showPageNumbers
+          ? `
+            <footer class="pt-2 text-center text-xs font-medium text-slate-500">
+              Page ${pageIdx + 1} of ${pages.length}
+            </footer>
+          `
+          : '';
+
+        const headerHTML = pageIdx === 0
+          ? `
+            <!-- Worksheet Top Header (First Page Only) -->
+            <header class="pb-3 mb-1 border-b-2 border-slate-800 flex items-baseline justify-between gap-4">
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">
+                ${escapeHtml(state.sheetTitle)}
+              </h2>
+              <div class="text-sm font-medium text-slate-700 whitespace-pre">
+                ${escapeHtml(state.sheetSubtitle)}
+              </div>
+            </header>
+          `
+          : '';
+
+        return `
+          <div class="a4-sheet pl-11 pr-7 py-7 flex flex-col justify-between">
+            ${headerHTML}
+
+            <!-- Main Character Practice Rows -->
+            <div class="flex-1 min-h-0 flex">
+              ${groupColumnHTML}
+              <div class="flex-1 min-w-0 flex flex-col justify-start">
+                ${pageItems.length > 0 ? rowsHTML : emptyStateHTML}
+              </div>
+            </div>
+
+            ${footerHTML}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. PDF EXPORT (HIGH-RES A4 MULTI-PAGE)
+    // =========================================================================
+
+    async function exportToPdf() {
+      const btn = document.getElementById('downloadPdfBtn');
+      const sheets = Array.from(document.querySelectorAll('.a4-sheet'));
+      if (!sheets.length) {
+        showToast('目前沒有可匯出的頁面');
+        return;
+      }
+
+      const originalHTML = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-70', 'cursor-wait');
+        btn.innerHTML = `<span>正在產生 PDF...</span>`;
+      }
+
+      try {
+        await ensureMoeKaiFontLoaded();
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        for (let i = 0; i < sheets.length; i++) {
+          const canvas = await html2canvas(sheets[i], {
+            scale: 2.5,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false,
+            onclone: async (clonedDoc) => {
+              try {
+                if (moeKaiBlobUrl && clonedDoc.head) {
+                  const styleEl = clonedDoc.createElement('style');
+                  styleEl.textContent = `
+                    @font-face {
+                      font-family: 'TW-MOE-Std-Kai-Web';
+                      src: url('${moeKaiBlobUrl}') format('truetype');
+                      font-weight: 100 900;
+                      font-style: normal;
+                    }
+                  `;
+                  clonedDoc.head.appendChild(styleEl);
+                }
+                if (moeKaiFontBuffer && clonedDoc.fonts) {
+                  const clonedFace = new FontFace('TW-MOE-Std-Kai-Web', moeKaiFontBuffer, {
+                    weight: '100 900',
+                    style: 'normal'
+                  });
+                  await clonedFace.load();
+                  clonedDoc.fonts.add(clonedFace);
+                }
+                if (clonedDoc.fonts && clonedDoc.fonts.ready) {
+                  await clonedDoc.fonts.ready;
+                }
+              } catch (_) {
+                // Ignore if cloned font registration falls back
+              }
+            }
+          });
+          const imgData = canvas.toDataURL('image/png');
+          if (i > 0) pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
+        }
+
+        const safeTitle = (state.sheetTitle || 'chinese-worksheet')
+          .trim()
+          .replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, '_');
+        pdf.save(`${safeTitle || 'worksheet'}.pdf`);
+        showToast('PDF 已成功下載！');
+      } catch (err) {
+        console.error('PDF export error:', err);
+        showToast('PDF 匯出失敗，請稍後再試');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-70', 'cursor-wait');
+          btn.innerHTML = originalHTML;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+
+    function bindControlEvents() {
+      const charInput = document.getElementById('charInput');
+      if (charInput) {
+        charInput.addEventListener('input', (e) => {
+          syncFromRawInput(e.target.value);
+        });
+      }
+
+      const bindText = (id, key) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', (e) => {
+          state[key] = e.target.value;
+          renderWorksheet();
+        });
+      };
+
+      bindText('sheetTitle', 'sheetTitle');
+      bindText('sheetSubtitle', 'sheetSubtitle');
+
+      const bindSelect = (id, key, transform = (v) => v) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('change', (e) => {
+          state[key] = transform(e.target.value);
+          renderWorksheet();
+        });
+      };
+
+      bindSelect('pronunciationMode', 'pronunciationMode');
+      bindSelect('showPageNumbers', 'showPageNumbers', (v) => v === 'true');
+      bindSelect('gridStyle', 'gridStyle');
+      bindSelect('boxesPerRow', 'boxesPerRow', (v) => parseInt(v, 10));
+      bindSelect('charsPerPage', 'charsPerPage', (v) => parseInt(v, 10));
+      bindSelect('innerTracingCount', 'innerTracingCount', (v) => parseInt(v, 10));
+
+      const colorButtons = document.querySelectorAll('#strokeColorGroup button[data-color]');
+      colorButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.strokeColor = btn.dataset.color;
+          colorButtons.forEach((b) => {
+            if (b.dataset.color === state.strokeColor) {
+              b.classList.add('ring-2', 'ring-offset-2', 'ring-slate-800');
+              b.classList.remove('opacity-75');
+            } else {
+              b.classList.remove('ring-2', 'ring-offset-2', 'ring-slate-800');
+              b.classList.add('opacity-75');
+            }
+          });
+          renderWorksheet();
+        });
+      });
+
+      const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+      if (downloadPdfBtn) {
+        downloadPdfBtn.addEventListener('click', exportToPdf);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindControlEvents();
+      ensureMoeKaiFontLoaded().then(() => renderWorksheet());
+      syncFromRawInput(state.rawInput);
+    });
+  </script>
+</body>
+</html>
